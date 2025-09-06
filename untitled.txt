@@ -1,0 +1,94 @@
+import React, { useState } from 'react';
+
+// Dend-AI - single-file React component // - Tailwind CSS utility classes used (no import required for preview) // - Uses Wikipedia REST API for quick factual answers // - Has placeholders for integrating OpenAI / Bing / custom backend (server required for API keys)
+
+export default function DendAI() { const [query, setQuery] = useState(''); const [loading, setLoading] = useState(false); const [result, setResult] = useState(null); const [error, setError] = useState(null);
+
+async function searchWikipedia(q) { // Wikipedia REST summary endpoint // Example: https://en.wikipedia.org/api/rest_v1/page/summary/biology const encoded = encodeURIComponent(q.trim()); const url = https://en.wikipedia.org/api/rest_v1/page/summary/${encoded}; const res = await fetch(url, { headers: { 'Accept': 'application/json', 'User-Agent': 'Dend-AI/1.0 (your-email@example.com)' } }); if (!res.ok) throw new Error(Wikipedia lookup failed (${res.status})); return await res.json(); }
+
+async function handleSearch(e) { e && e.preventDefault(); if (!query.trim()) return; setLoading(true); setError(null); setResult(null);
+
+try {
+  // First try Wikipedia summary
+  const wiki = await searchWikipedia(query);
+
+  // Build a normalized response for display
+  const answer = {
+    source: 'wikipedia',
+    title: wiki.title,
+    extract: wiki.extract || wiki.displaytitle || 'No summary available.',
+    url: wiki.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(wiki.title)}`,
+    thumbnail: wiki.thumbnail?.source || null,
+  };
+
+  setResult(answer);
+
+  // NOTE: you can extend here to call a backend API that queries OpenAI or another search API
+  // Example flow (recommended):
+  // 1. Send `query` to your own server endpoint /api/search which holds API keys.
+  // 2. The server queries OpenAI or a commercial search API, optionally performs source-grounding,
+  //    then returns a short answer + list of sources. This avoids exposing API keys in the browser.
+
+} catch (err) {
+  console.error(err);
+  setError(err.message || 'Unknown error');
+} finally {
+  setLoading(false);
+}
+
+}
+
+return ( <div className="min-h-screen bg-gray-50 flex items-start justify-center p-6"> <div className="w-full max-w-3xl bg-white shadow-lg rounded-2xl p-6"> <header className="mb-4"> <h1 className="text-2xl font-semibold">Dend-AI</h1> <p className="text-sm text-gray-600">Type any question. Quick factual answers come from Wikipedia by default. Add a backend for richer citations.</p> </header>
+
+<form onSubmit={handleSearch} className="flex gap-2">
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Ask anything — e.g. 'What is pathology?'"
+        className="flex-1 border rounded-lg px-4 py-2 focus:outline-none focus:ring"
+      />
+      <button
+        onClick={handleSearch}
+        type="submit"
+        className="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+        disabled={loading}
+      >
+        {loading ? 'Searching...' : 'Ask'}
+      </button>
+    </form>
+
+    <main className="mt-6">
+      {error && (
+        <div className="p-3 bg-red-50 border border-red-100 rounded">Error: {error}</div>
+      )}
+
+      {!result && !error && (
+        <div className="text-gray-500">No answer yet — try typing a topic or question.</div>
+      )}
+
+      {result && (
+        <article className="border rounded-lg p-4 bg-gray-50">
+          <div className="flex gap-4">
+            {result.thumbnail && (
+              <img src={result.thumbnail} alt="thumb" className="w-24 h-24 object-cover rounded" />
+            )}
+            <div>
+              <h2 className="text-lg font-semibold">{result.title} <span className="text-sm text-gray-500">(Wikipedia)</span></h2>
+              <p className="mt-2 text-gray-700">{result.extract}</p>
+              <div className="mt-3">
+                <a href={result.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline">Read full article</a>
+              </div>
+            </div>
+          </div>
+        </article>
+      )}
+    </main>
+
+    <footer className="mt-6 text-xs text-gray-500">
+      <p>Notes: This template uses the Wikimedia REST summary endpoint by default. For production, run any heavy search or generative calls from a backend to protect API keys and respect terms of service.</p>
+    </footer>
+  </div>
+</div>
+
+); }
+
